@@ -21,6 +21,22 @@
 
 삭제 흐름: 상세 페이지에서 삭제 확인 창(Modal)에서 확인을 누르면 Supabase에서 삭제한 뒤 목록(`/items`)으로 이동하고, 목록 페이지는 마운트될 때 다시 조회하므로 삭제된 기록이 사라진 목록이 보입니다. 삭제에 실패하면 상세 페이지에 실패 메시지가 그대로 표시됩니다.
 
+각 CRUD 화면의 사용자 흐름:
+
+| 동작 | 사용자 흐름 |
+| --- | --- |
+| 등록 | 로그인 → 새 기록(`/items/new`)에서 제목·내용·카테고리·기분 입력(미리보기 확인) → 저장 → 상세 페이지로 이동 + 완료 알림 |
+| 목록 | 기록 목록(`/items`)에서 카테고리 필터·검색으로 좁히고, 카드를 눌러 상세로 이동 |
+| 상세 | 카드 클릭 → `/items/:id`에서 내용 확인 → 본인 기록이면 수정·삭제 버튼 표시 |
+| 수정 | 상세에서 수정 → 기존 값이 채워진 폼(`/items/:id/edit`)에서 고쳐 저장 → 상세로 돌아감 |
+| 삭제 | 상세에서 삭제 → 확인 창에서 확인 → 목록으로 이동해 삭제된 목록 확인 |
+
+로딩·에러·빈 상태 화면도 배포 주소에서 확인한 모습입니다.
+
+| 로딩 상태 | 빈 상태 | 에러 상태 |
+| --- | --- | --- |
+| ![로딩 상태](docs/screenshots/07-loading-state.png) | ![빈 상태](docs/screenshots/05-empty-state.png) | ![에러 상태](docs/screenshots/06-error-state.png) |
+
 ## 기술 스택
 
 - React 18 + Vite (JavaScript)
@@ -33,6 +49,16 @@
 Firebase와 비교해 Supabase를 골랐습니다. 기록 데이터는 제목·내용·카테고리·기분처럼 칸이 정해진 표(table) 모양이라 SQL 테이블 구조가 잘 맞고, 데이터베이스와 로그인(Auth)이 한 서비스 안에 있어 연동이 단순합니다. 무료 플랜으로 시작할 수 있고, RLS(Row Level Security, 행 단위 보안) 정책으로 "읽기는 누구나, 수정·삭제는 본인 기록만"처럼 데이터베이스 차원에서 제한할 수 있는 점도 이유입니다.
 
 연동 난점도 있었습니다. 첫째, 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 Vercel에 등록하지 않으면 배포 화면은 떠도 데이터 기능이 동작하지 않습니다. 둘째, RLS 정책만으로는 부족하고 테이블에 대한 grant 권한까지 함께 설정해야 앱에서 접근할 수 있었습니다. 셋째, 회원가입 직후 바로 로그인되도록 Auth의 Confirm email(이메일 확인) 설정을 꺼야 했습니다. 넷째, anon key는 브라우저에 공개되는 키라 코드에 들어가도 되지만, 값 자체는 `.env` 파일에 두고 `.gitignore`로 GitHub에 올라가지 않게 관리했습니다.
+
+Supabase와 Firebase 장단점 비교:
+
+| 항목 | Supabase (선택) | Firebase |
+| --- | --- | --- |
+| 데이터 구조 | SQL 표(table) — 칸이 정해진 기록 데이터에 잘 맞음 | 문서(document) 묶음 — 모양이 자유로운 데이터에 잘 맞음 |
+| 인증 | Auth가 DB와 한 서비스, `auth.uid()`로 정책 연결 쉬움 | Auth 별도 서비스, 규칙에서 uid 참조 |
+| 권한 | RLS 정책으로 행 단위 제한 (본인 기록만 수정·삭제) | Security Rules로 문서 단위 제한 |
+| 무료 범위 | 무료 플랜으로 프로젝트 시작 가능 | 무료 플랜(Spark)으로 시작 가능 |
+| 학습 난이도 | SQL을 알아야 하지만 표 구조가 눈에 보임 | SQL 없이 시작하기 쉽지만 문서 설계 감각이 필요 |
 
 ## 로컬 실행 방법
 
@@ -96,7 +122,13 @@ create policy "users can delete own items"
 1. GitHub 저장소를 Vercel에 연결합니다. Framework Preset은 Vite로 자동 인식됩니다.
 2. Vercel 프로젝트 > Settings > Environment Variables에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 등록합니다.
 3. Deploy를 누릅니다. 환경변수를 바꾼 뒤에는 재배포해야 반영됩니다.
-4. SPA 라우팅을 위해 새로고침 시 404가 나면, Vercel의 Rewrites 설정으로 모든 경로를 `index.html`로 보내도록 합니다.
+4. SPA는 주소가 바뀌어도 실제 파일은 `index.html` 하나뿐이라, `/items` 같은 주소에서 새로고침하면 서버가 그 파일을 못 찾아 404가 날 수 있습니다. 그래서 저장소 루트의 `vercel.json`에 아래 rewrite 설정을 넣어, 모든 경로 요청을 `index.html`로 보내 React Router가 주소를 해석하게 했습니다.
+
+```json
+{
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
+```
 
 ## 라우트 목록
 
@@ -115,22 +147,53 @@ create policy "users can delete own items"
 
 URL → 페이지 → 상태 변화 흐름 예시: 주소가 `/items/abc`로 바뀌면 라우터가 `ItemDetailPage`를 그리고, 페이지가 `useItemDetail('abc')` 훅으로 데이터를 불러오는 동안 로딩 상태가 보였다가, 도착하면 상세 내용으로 화면이 바뀝니다. 목록에서 카테고리를 누르면 주소는 그대로지만 category 상태가 바뀌어 목록만 다시 그려집니다.
 
+대표 라우트별 렌더 흐름:
+
+| 주소 | 그려지는 페이지 | 상태 변화 |
+| --- | --- | --- |
+| `/` | `HomePage` | `useItems` 조회 → 로딩 → 통계·최근 기록 |
+| `/items` | `ItemsPage` | `useItems(category)` → 필터·검색 상태에 따라 목록 변경 |
+| `/items/new` | `ItemNewPage` | 폼 입력 state → 미리보기, 저장 성공 → 상세로 이동 |
+| `/items/:id` | `ItemDetailPage` | `useItemDetail(id)` → 로딩 → 상세, 삭제 시 목록으로 이동 |
+| `/items/:id/edit` | `ItemEditPage` | 기존 기록 조회 → 폼에 채움 → 저장 → 상세로 이동 |
+| `/login` | `LoginPage` | 로그인 성공 → 전역 사용자 상태 변경 → 원래 페이지로 이동 |
+| 없는 주소 | `NotFoundPage` | 안내 화면 표시 |
+
 ## 컴포넌트 목록
 
 `src/components` 아래 재사용 컴포넌트입니다. 각각 prop으로 동작이나 표시가 달라집니다. 분할 기준은 네 가지입니다. 상태 표시(로딩/에러/빈 화면), 레이아웃(공통 틀·보호), 입력(폼 부품), 표시(카드·목록·이름표)입니다. 페이지마다 따로 만들지 않고 이 부품들을 조합합니다.
 
-- 상태 표시: `Loading`, `ErrorState`, `EmptyState` — 홈·목록·상세·수정 페이지가 공통으로 씁니다
-- 레이아웃: `Layout`(헤더/네비게이션/알림), `ProtectedRoute`(로그인 보호), `SetupGuide`(환경변수 안내), `Modal`(삭제 확인 창)
-- 입력: `Button`, `Input`, `Textarea`, `Select`, `ItemForm`(등록/수정 공용 폼)
-- 표시: `Card`(기록 한 건), `ItemList`(카드 목록), `Badge`(카테고리/기분 이름표)
+- 상태 표시: `Loading`, `ErrorState`, `EmptyState` — 홈·목록·상세·수정 페이지가 공통으로 씁니다. 판단 기준: "데이터 상태에 따라 바뀌는 화면"이면 상태 표시 부품으로 분리합니다.
+- 레이아웃: `Layout`(헤더/네비게이션/알림), `ProtectedRoute`(로그인 보호), `SetupGuide`(환경변수 안내), `Modal`(삭제 확인 창). 판단 기준: "모든 페이지에 공통인 틀·규칙"이면 레이아웃으로 분리합니다.
+- 입력: `Button`, `Input`, `Textarea`, `Select`, `ItemForm`(등록/수정 공용 폼). 판단 기준: "사용자가 값을 넣는 부품"이면 입력으로 분리하고, 등록·수정이 같은 폼을 공유합니다.
+- 표시: `Card`(기록 한 건), `ItemList`(카드 목록), `Badge`(카테고리/기분 이름표). 판단 기준: "데이터를 보여주기만 하는 부품"이면 표시로 분리합니다.
 
-props와 state의 차이: props는 부모가 자식에게 전달하는 값이라 자식이 바꿀 수 없고, state는 컴포넌트 내부에 보관하는 값이라 스스로 바꿀 수 있습니다. 예를 들어 `ItemForm`은 초기값과 제출 함수(onSubmit)를 props로 받고, 입력 중인 값은 내부 state로 들고 있습니다.
+페이지별 재사용 표 (어느 페이지가 어떤 공통 컴포넌트를 쓰는지):
+
+| 페이지 | 쓰는 공통 컴포넌트 |
+| --- | --- |
+| 홈 `/` | `Loading`, `ErrorState`, `EmptyState`, `ItemList` |
+| 목록 `/items` | `Loading`, `ErrorState`, `EmptyState`, `ItemList` |
+| 상세 `/items/:id` | `Loading`, `ErrorState`, `Badge`, `Button`, `Modal` |
+| 등록 `/items/new` | `ItemForm` |
+| 수정 `/items/:id/edit` | `Loading`, `ErrorState`, `ItemForm` |
+| 로그인 `/login` | `Input`, `Button` |
+| 프로필 `/profile` | `Button` |
+| 모든 페이지 | `Layout`(헤더/네비게이션), 환경변수 없을 때 `SetupGuide` |
+
+props와 state의 차이: props는 부모가 자식에게 전달하는 값이라 자식이 바꿀 수 없고, state는 컴포넌트 내부에 보관하는 값이라 스스로 바꿀 수 있습니다. 예를 들어 `ItemForm`은 초기값과 제출 함수(onSubmit)를 props로 받고, 입력 중인 값은 내부 state로 들고 있습니다. 부모→자식 흐름으로 보면, 부모 페이지가 "무엇을 저장할지"를 props로 내려주고, 자식 폼은 입력 state를 스스로 바꾸다가 제출 때 부모 함수를 불러 값을 올려보냅니다.
 
 ## 상태 설계 설명
 
 - 폼 상태: `ItemForm`이 controlled input으로 입력값을 상태에 들고 있어, 입력할 때마다 미리보기와 검증이 바로 반영됩니다.
-- 데이터 상태: 커스텀 훅 `useItems`(목록), `useItemDetail`(상세)이 데이터, 로딩, 에러 상태를 함께 관리합니다. 조회 로직을 훅으로 분리한 이유는, 페이지가 "어떻게 불러오는지"를 몰라도 "불러온 결과와 상태"만 받아 화면을 그릴 수 있게 하기 위해서입니다. 홈과 목록이 같은 `useItems`를 재사용합니다.
-- `useEffect` 갱신 조건: 훅 안의 `useEffect`는 페이지가 처음 나타날 때(마운트) 한 번 실행되고, 의존성(`category` 또는 `id`)이 바뀔 때 다시 실행되어 데이터를 새로 불러옵니다.
+- 데이터 상태: 커스텀 훅 `useItems`(목록), `useItemDetail`(상세)이 데이터, 로딩, 에러 상태를 함께 관리합니다. 조회 로직을 훅으로 분리한 이유는, 페이지가 "어떻게 불러오는지"를 몰라도 "불러온 결과와 상태"만 받아 화면을 그릴 수 있게 하기 위해서입니다. 홈과 목록이 같은 `useItems`를 재사용합니다. 예를 들어 나중에 Supabase 대신 다른 서버로 바꿔도 훅 내부만 고치면 되고, `{ items, loading, error }`를 받아 그리는 페이지는 한 줄도 바꿀 필요가 없습니다.
+
+| 훅 | 맡는 일 | 받는 값 | 돌려주는 값 | 쓰는 페이지 |
+| --- | --- | --- | --- | --- |
+| `useItems` | 목록 조회 (카테고리 조건) | `category` | `items`, `loading`, `error`, `refetch` | 홈, 목록 |
+| `useItemDetail` | 한 건 조회 | `id` | `item`, `loading`, `error`, `refetch` | 상세, 수정 |
+
+- `useEffect` 갱신 조건: 훅 안의 `useEffect`는 페이지가 처음 나타날 때(마운트) 한 번 실행되고, 의존성이 바뀔 때 다시 실행되어 데이터를 새로 불러옵니다. 사례 1: 목록에서 카테고리를 "전체 → 호흡"으로 바꾸면 `category`가 바뀌어 `useItems`가 호흡 기록만 다시 조회합니다. 사례 2: 상세 주소가 `/items/abc`에서 `/items/xyz`로 바뀌면 `id`가 바뀌어 `useItemDetail`이 xyz 기록을 새로 불러옵니다.
 - 페이지별 상태 분기 위치:
 
 | 페이지 | Loading | ErrorState | EmptyState |
@@ -149,6 +212,8 @@ props와 state의 차이: props는 부모가 자식에게 전달하는 값이라
 | 로딩 끝 + 에러 없음 + 데이터 0건 | `EmptyState` 안내 |
 | 로딩 끝 + 에러 없음 + 데이터 있음 | `ItemList` 카드 목록 |
 
+상태별 화면 전환 순서는 한 줄로 이렇습니다: 조회 시작 → 로딩(`Loading`) → 성공하면 목록/상세, 데이터가 0건이면 빈 상태(`EmptyState`), 실패하면 에러(`ErrorState`)에서 다시 시도로 로딩으로 돌아갑니다.
+
 - 이벤트 → 상태 → 렌더링 흐름
   1. 카테고리 필터 클릭 → category 상태 변경 → Supabase 재조회 → 목록 변경
   2. 폼 입력 → values 상태 변경 → 미리보기 카드 즉시 변경
@@ -156,7 +221,26 @@ props와 state의 차이: props는 부모가 자식에게 전달하는 값이라
   4. 테마 토글 클릭 → theme 상태 변경 → 전체 화면 색 변경 + localStorage 저장
   5. 검색어 입력 → search 상태 변경 → useMemo로 걸러진 목록만 표시
   6. 삭제 확인 클릭 → Supabase 삭제 → 목록 페이지로 이동 → 다시 조회된 목록 표시
-- 폼 UX: 필수값 검증과 필드 근처 에러 문구, 제출 중 버튼 비활성화와 스피너, 요청 실패 시 화면에 실패 메시지 표시. 제출 성공 시에는 상세 페이지로 이동하면서 toast 알림이 뜨고, 실패 시에는 입력값을 지우지 않은 채 폼 위에 실패 메시지가 남아 다시 시도할 수 있습니다.
+
+  코드로 보면 순서는 "이벤트 → state 변경 → 다시 그리기(render)"입니다.
+
+  ```jsx
+  // 1) 이벤트: 카테고리 버튼 클릭
+  <button onClick={() => setCategory('호흡')}>호흡</button>
+  // 2) state 변경: category가 '호흡'으로 바뀌면 useItems가 다시 조회
+  const { items, loading, error } = useItems(category);
+  // 3) render: 상태에 따라 화면이 자동으로 바뀜
+  {loading && <Loading />}
+  {!loading && !error && <ItemList items={items} />}
+  ```
+
+  ```jsx
+  // 폼 입력도 같은 순서: 입력 이벤트 → values state 변경 → 미리보기 다시 그리기
+  <Input value={values.title} onChange={handleChange} />
+  <h3>{values.title || '제목이 여기에 보여요'}</h3> {/* 입력할 때마다 미리보기가 즉시 바뀜 */}
+  ```
+
+- 폼 UX: 필수값 검증과 필드 근처 에러 문구, 제출 중 버튼 비활성화와 스피너, 요청 실패 시 화면에 실패 메시지 표시. 성공/실패 흐름을 정리하면 이렇습니다. 제출 중에는 버튼이 비활성화되어 같은 기록을 두 번 누르는 중복 제출을 막고, 성공하면 폼에 머물지 않고 상세 페이지로 이동해 재입력을 방지하면서 toast 알림이 뜹니다. 실패하면 입력값을 지우지 않은 채 폼 위에 실패 메시지가 남아, 고쳐서 다시 시도할 수 있습니다.
 
 ## 보너스 구현 설명
 
@@ -166,13 +250,12 @@ props와 state의 차이: props는 부모가 자식에게 전달하는 값이라
 
 ## 폴더 구조
 
-```text
-src/
-  pages/       페이지 컴포넌트 (라우트별 화면 하나씩)
-  components/  재사용 컴포넌트 (여러 페이지가 함께 쓰는 부품)
-  hooks/       useItems, useItemDetail 커스텀 훅 (데이터 불러오기 담당)
-  lib/         supabaseClient, 상수와 날짜 포맷
-  context/     AppContext 전역 상태
-```
+| 폴더 | 책임 | 대표 파일 |
+| --- | --- | --- |
+| `src/pages/` | 라우트별 화면 하나씩, 부품을 조합해 화면 완성 | `HomePage`, `ItemsPage`, `ItemDetailPage`, `ItemNewPage`, `ItemEditPage`, `LoginPage`, `ProfilePage`, `NotFoundPage` |
+| `src/components/` | 여러 페이지가 함께 쓰는 재사용 부품 | `Button`, `Input`, `Card`, `ItemList`, `ItemForm`, `Loading`, `ErrorState`, `EmptyState`, `Layout`, `Modal`, `Badge`, `ProtectedRoute` |
+| `src/hooks/` | 데이터 불러오기와 로딩/에러 상태 관리 | `useItems.js`, `useItemDetail.js` |
+| `src/lib/` | 외부 서비스 연결과 상수 | `supabaseClient.js`, `constants.js`(카테고리·기분·날짜 포맷) |
+| `src/context/` | 앱 전체가 공유하는 전역 상태 | `AppContext.jsx`(사용자·테마·알림) |
 
 이렇게 나눈 이유: 화면(pages), 부품(components), 데이터 불러오기(hooks)의 역할을 분리하면, 고칠 곳을 찾기 쉽고 같은 부품을 여러 화면에서 재사용할 수 있습니다.
