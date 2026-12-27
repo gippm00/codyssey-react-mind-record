@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 
 // 목록 데이터, 로딩, 에러 상태를 이 훅 하나로 관리합니다.
+// 페이지(홈, 목록)는 불러오는 방법을 몰라도 결과와 상태만 받아 화면을 그립니다.
 export function useItems(category = '전체') {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,6 +28,8 @@ export function useItems(category = '전체') {
     setLoading(false);
   }, [category]);
 
+  // useEffect 실행 시점: 컴포넌트가 처음 나타날 때(마운트) 한 번,
+  // 그리고 의존성인 fetchItems가 바뀔 때(category 변경 시) 다시 실행됩니다.
   useEffect(() => { fetchItems(); }, [fetchItems]);
 
   return { items, loading, error, refetch: fetchItems };

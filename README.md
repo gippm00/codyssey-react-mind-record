@@ -7,12 +7,32 @@
 - 서비스: https://codyssey-react-mind-record.vercel.app
 - 저장소: https://github.com/gippm00/codyssey-react-mind-record
 
+## 배포 동작 확인
+
+2026-12-27에 배포 주소(https://codyssey-react-mind-record.vercel.app)에 접속해 정상 응답(200)을 확인했고, 배포 환경에서 회원가입 → 기록 등록 → 목록 표시 → 상세 조회 → 수정 → 삭제까지 Supabase 원격 데이터로 동작하는 것을 확인했습니다. 아래 캡처는 배포 화면입니다.
+
+| 홈 | 기록 목록 |
+| --- | --- |
+| ![홈 화면](docs/screenshots/01-home.png) | ![기록 목록](docs/screenshots/02-items-list.png) |
+
+| 기록 상세 | 등록 폼 |
+| --- | --- |
+| ![기록 상세](docs/screenshots/03-item-detail.png) | ![등록 폼](docs/screenshots/04-item-form.png) |
+
+삭제 흐름: 상세 페이지에서 삭제 확인 창(Modal)에서 확인을 누르면 Supabase에서 삭제한 뒤 목록(`/items`)으로 이동하고, 목록 페이지는 마운트될 때 다시 조회하므로 삭제된 기록이 사라진 목록이 보입니다. 삭제에 실패하면 상세 페이지에 실패 메시지가 그대로 표시됩니다.
+
 ## 기술 스택
 
 - React 18 + Vite (JavaScript)
 - react-router-dom (페이지 이동)
 - Supabase (`@supabase/supabase-js`) — 데이터베이스 CRUD + Auth 로그인/회원가입
 - CSS 변수 기반 라이트/다크 테마, 반응형 레이아웃
+
+### Supabase를 고른 이유와 연동하면서 어려웠던 점
+
+Firebase와 비교해 Supabase를 골랐습니다. 기록 데이터는 제목·내용·카테고리·기분처럼 칸이 정해진 표(table) 모양이라 SQL 테이블 구조가 잘 맞고, 데이터베이스와 로그인(Auth)이 한 서비스 안에 있어 연동이 단순합니다. 무료 플랜으로 시작할 수 있고, RLS(Row Level Security, 행 단위 보안) 정책으로 "읽기는 누구나, 수정·삭제는 본인 기록만"처럼 데이터베이스 차원에서 제한할 수 있는 점도 이유입니다.
+
+연동 난점도 있었습니다. 첫째, 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 Vercel에 등록하지 않으면 배포 화면은 떠도 데이터 기능이 동작하지 않습니다. 둘째, RLS 정책만으로는 부족하고 테이블에 대한 grant 권한까지 함께 설정해야 앱에서 접근할 수 있었습니다. 셋째, 회원가입 직후 바로 로그인되도록 Auth의 Confirm email(이메일 확인) 설정을 꺼야 했습니다. 넷째, anon key는 브라우저에 공개되는 키라 코드에 들어가도 되지만, 값 자체는 `.env` 파일에 두고 `.gitignore`로 GitHub에 올라가지 않게 관리했습니다.
 
 ## 로컬 실행 방법
 
@@ -91,32 +111,52 @@ create policy "users can delete own items"
 | `/profile` | 내 정보 (내 기록 통계, 테마) | 예 |
 | `*` | Not Found | 아니요 |
 
+라우터 설정은 `src/App.jsx`의 `<Routes>` 한곳에 모여 있습니다. 모든 페이지는 공통 레이아웃(`Layout`, 헤더/네비게이션) 안에 들어가고, 등록·수정·프로필은 `ProtectedRoute`로 감싸 로그인하지 않으면 로그인 페이지로 보냅니다. `/items/new`를 `/items/:id`보다 먼저 적어 "new"가 id로 잘못 읽히지 않게 했습니다.
+
+URL → 페이지 → 상태 변화 흐름 예시: 주소가 `/items/abc`로 바뀌면 라우터가 `ItemDetailPage`를 그리고, 페이지가 `useItemDetail('abc')` 훅으로 데이터를 불러오는 동안 로딩 상태가 보였다가, 도착하면 상세 내용으로 화면이 바뀝니다. 목록에서 카테고리를 누르면 주소는 그대로지만 category 상태가 바뀌어 목록만 다시 그려집니다.
+
 ## 컴포넌트 목록
 
-`src/components` 아래 재사용 컴포넌트입니다. 각각 prop으로 동작이나 표시가 달라집니다.
+`src/components` 아래 재사용 컴포넌트입니다. 각각 prop으로 동작이나 표시가 달라집니다. 분할 기준은 네 가지입니다. 상태 표시(로딩/에러/빈 화면), 레이아웃(공통 틀·보호), 입력(폼 부품), 표시(카드·목록·이름표)입니다. 페이지마다 따로 만들지 않고 이 부품들을 조합합니다.
 
-- `Button` — variant(primary/secondary/danger/ghost), loading 스피너, disabled
-- `Input`, `Textarea`, `Select` — label, error 문구, options
-- `Card` — 기록 한 건 표시 (React.memo)
-- `ItemList` — 카드 목록
-- `ItemForm` — 등록/수정 공용 폼, 실시간 미리보기, 검증
-- `Badge` — 카테고리/기분 이름표, tone으로 색 변경
-- `Modal` — 삭제 확인 창
-- `EmptyState`, `ErrorState`, `Loading` — 빈 화면, 실패, 로딩 상태
-- `Layout` — 공통 헤더/네비게이션/푸터/알림 영역
-- `ProtectedRoute` — 로그인 필요 페이지 보호
-- `SetupGuide` — Supabase 환경변수 없을 때 설정 안내
+- 상태 표시: `Loading`, `ErrorState`, `EmptyState` — 홈·목록·상세·수정 페이지가 공통으로 씁니다
+- 레이아웃: `Layout`(헤더/네비게이션/알림), `ProtectedRoute`(로그인 보호), `SetupGuide`(환경변수 안내), `Modal`(삭제 확인 창)
+- 입력: `Button`, `Input`, `Textarea`, `Select`, `ItemForm`(등록/수정 공용 폼)
+- 표시: `Card`(기록 한 건), `ItemList`(카드 목록), `Badge`(카테고리/기분 이름표)
+
+props와 state의 차이: props는 부모가 자식에게 전달하는 값이라 자식이 바꿀 수 없고, state는 컴포넌트 내부에 보관하는 값이라 스스로 바꿀 수 있습니다. 예를 들어 `ItemForm`은 초기값과 제출 함수(onSubmit)를 props로 받고, 입력 중인 값은 내부 state로 들고 있습니다.
 
 ## 상태 설계 설명
 
 - 폼 상태: `ItemForm`이 controlled input으로 입력값을 상태에 들고 있어, 입력할 때마다 미리보기와 검증이 바로 반영됩니다.
-- 데이터 상태: 커스텀 훅 `useItems`(목록), `useItemDetail`(상세)이 데이터, 로딩, 에러 상태를 함께 관리합니다.
+- 데이터 상태: 커스텀 훅 `useItems`(목록), `useItemDetail`(상세)이 데이터, 로딩, 에러 상태를 함께 관리합니다. 조회 로직을 훅으로 분리한 이유는, 페이지가 "어떻게 불러오는지"를 몰라도 "불러온 결과와 상태"만 받아 화면을 그릴 수 있게 하기 위해서입니다. 홈과 목록이 같은 `useItems`를 재사용합니다.
+- `useEffect` 갱신 조건: 훅 안의 `useEffect`는 페이지가 처음 나타날 때(마운트) 한 번 실행되고, 의존성(`category` 또는 `id`)이 바뀔 때 다시 실행되어 데이터를 새로 불러옵니다.
+- 페이지별 상태 분기 위치:
+
+| 페이지 | Loading | ErrorState | EmptyState |
+| --- | --- | --- | --- |
+| 홈 `/` | 최근 기록 조회 중 | 조회 실패 + 다시 시도 | 기록 0건 |
+| 목록 `/items` | 목록 조회 중 | 조회 실패 + 다시 시도 | 필터 결과 0건 |
+| 상세 `/items/:id` | 상세 조회 중 | 조회 실패/없는 기록 | - |
+| 수정 `/items/:id/edit` | 기존 기록 조회 중 | 조회 실패/없는 기록 | - |
+
+- 상태별 분기 조건 (목록 페이지 기준):
+
+| 조건 | 화면 |
+| --- | --- |
+| `loading`이 true | `Loading` 스피너 |
+| 로딩 끝 + `error` 있음 | `ErrorState` + 다시 시도 버튼(refetch) |
+| 로딩 끝 + 에러 없음 + 데이터 0건 | `EmptyState` 안내 |
+| 로딩 끝 + 에러 없음 + 데이터 있음 | `ItemList` 카드 목록 |
+
 - 이벤트 → 상태 → 렌더링 흐름
   1. 카테고리 필터 클릭 → category 상태 변경 → Supabase 재조회 → 목록 변경
   2. 폼 입력 → values 상태 변경 → 미리보기 카드 즉시 변경
   3. 저장 성공 → toast 상태 추가 → 화면 아래 알림 표시
   4. 테마 토글 클릭 → theme 상태 변경 → 전체 화면 색 변경 + localStorage 저장
-- 폼 UX: 필수값 검증과 필드 근처 에러 문구, 제출 중 버튼 비활성화와 스피너, 요청 실패 시 화면에 실패 메시지 표시.
+  5. 검색어 입력 → search 상태 변경 → useMemo로 걸러진 목록만 표시
+  6. 삭제 확인 클릭 → Supabase 삭제 → 목록 페이지로 이동 → 다시 조회된 목록 표시
+- 폼 UX: 필수값 검증과 필드 근처 에러 문구, 제출 중 버튼 비활성화와 스피너, 요청 실패 시 화면에 실패 메시지 표시. 제출 성공 시에는 상세 페이지로 이동하면서 toast 알림이 뜨고, 실패 시에는 입력값을 지우지 않은 채 폼 위에 실패 메시지가 남아 다시 시도할 수 있습니다.
 
 ## 보너스 구현 설명
 
@@ -128,9 +168,11 @@ create policy "users can delete own items"
 
 ```text
 src/
-  pages/       페이지 컴포넌트 (라우트별 화면)
-  components/  재사용 컴포넌트
-  hooks/       useItems, useItemDetail 커스텀 훅
+  pages/       페이지 컴포넌트 (라우트별 화면 하나씩)
+  components/  재사용 컴포넌트 (여러 페이지가 함께 쓰는 부품)
+  hooks/       useItems, useItemDetail 커스텀 훅 (데이터 불러오기 담당)
   lib/         supabaseClient, 상수와 날짜 포맷
   context/     AppContext 전역 상태
 ```
+
+이렇게 나눈 이유: 화면(pages), 부품(components), 데이터 불러오기(hooks)의 역할을 분리하면, 고칠 곳을 찾기 쉽고 같은 부품을 여러 화면에서 재사용할 수 있습니다.
