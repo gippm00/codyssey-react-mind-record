@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 
+// 없는 주소 안내 페이지(*): 라우트 표에 없는 주소로 오면 이 화면을 보여줍니다.
 export default function NotFoundPage() {
   return (
     <section className="state-box">

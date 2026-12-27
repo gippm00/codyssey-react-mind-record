@@ -33,6 +33,8 @@ export function AppProvider({ children }) {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  // 테마 토글 흐름: 버튼 클릭(이벤트) → toggleTheme이 theme state를 바꿈
+  // → 위 useEffect가 data-theme과 localStorage를 갱신 → 전체 화면 색이 다시 그려짐(render).
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);

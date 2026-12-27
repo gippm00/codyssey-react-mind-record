@@ -4,6 +4,8 @@ import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js';
 import Button from '../components/Button.jsx';
 import SetupGuide from '../components/SetupGuide.jsx';
 
+// 내 정보 페이지(/profile, 보호 라우트): 로그인 이메일, 내 기록 수·카테고리 통계, 테마를 보여줍니다.
+// 상태 분기: 내 기록 조회 실패 시 에러 문구만 표시하고, Loading/EmptyState는 쓰지 않습니다.
 export default function ProfilePage() {
   const { user, theme, toggleTheme } = useAppContext();
   const [myItems, setMyItems] = useState([]);

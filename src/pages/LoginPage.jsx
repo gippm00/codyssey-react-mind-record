@@ -6,6 +6,9 @@ import Button from '../components/Button.jsx';
 import Input from '../components/Input.jsx';
 import SetupGuide from '../components/SetupGuide.jsx';
 
+// 로그인 페이지(/login): 로그인/회원가입을 한 폼에서 mode state로 바꿔 처리합니다.
+// 상태 분기: 데이터 조회가 없어 Loading/ErrorState/EmptyState는 없고,
+//   검증 에러(errors)와 제출 실패(submitError), 제출 중(submitting)을 폼 안에서 표시합니다.
 export default function LoginPage() {
   const [mode, setMode] = useState('login'); // login 또는 signup
   const [email, setEmail] = useState('');

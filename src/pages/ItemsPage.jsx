@@ -11,6 +11,8 @@ import SetupGuide from '../components/SetupGuide.jsx';
 
 const FILTERS = ['전체', ...CATEGORIES];
 
+// 목록 페이지(/items): 카테고리 필터와 검색으로 기록 목록을 보여줍니다.
+// 상태 분기: 목록 자리에 Loading / ErrorState / EmptyState / ItemList 중 하나를 표시합니다.
 export default function ItemsPage() {
   // 필터 버튼 클릭(이벤트) → category 상태 변경 → 목록 다시 불러오기(렌더링)
   const [category, setCategory] = useState('전체');
@@ -49,6 +51,7 @@ export default function ItemsPage() {
           value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-label="기록 검색" />
       </div>
 
+      {/* 상태 분기 위치: 조회 중 Loading, 실패 ErrorState, 결과 0건 EmptyState, 있으면 목록 */}
       {loading && <Loading />}
       {!loading && error && <ErrorState message={error} onRetry={refetch} />}
       {!loading && !error && visibleItems.length === 0 && (
