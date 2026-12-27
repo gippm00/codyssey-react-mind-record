@@ -2,6 +2,11 @@
 
 하루 마음 상태와 힐링 메모를 기록하는 React SPA입니다. 호흡, 상담, 독서, 일상 카테고리와 지금 기분을 골라 기록하고, 목록·상세·등록·수정·삭제까지 Supabase 원격 데이터로 동작합니다. 버튼을 누르면 화면 전체를 새로고침하지 않고 필요한 부분만 스르륵 바뀌는 SPA(Single Page Application) 방식입니다.
 
+## 배포 주소
+
+- 서비스: https://codyssey-react-mind-record.vercel.app
+- 저장소: https://github.com/gippm00/codyssey-react-mind-record
+
 ## 기술 스택
 
 - React 18 + Vite (JavaScript)
